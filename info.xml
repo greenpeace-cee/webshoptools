@@ -34,9 +34,10 @@
   <upgrader>CRM_Webshoptools_Upgrader</upgrader>
   <civix>
     <namespace>CRM/Webshoptools</namespace>
-    <format>25.01.1</format>
+    <format>26.10.3</format>
   </civix>
   <mixins>
-    <mixin>mgd-php@1.1.0</mixin>
+    <mixin>mgd-php@2.0.0</mixin>
+    <mixin>scan-classes@1.0.0</mixin>
   </mixins>
 </extension>
