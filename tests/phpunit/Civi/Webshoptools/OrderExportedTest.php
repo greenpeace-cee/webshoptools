@@ -101,6 +101,20 @@ class OrderExportedTest extends WebshoptoolsTestCase {
   }
 
   /**
+   * Orders in the trash are handled too, e.g. when they are restored
+   */
+  public function testRestoreDeletedOrder(): void {
+    $since = time();
+    $id = $this->createOrderApi3(['status_id' => 'Scheduled', 'order_type' => 1, 'order_count' => 2]);
+    $this->updateOrderApi3($id, ['is_deleted' => 1]);
+    $this->updateOrderApi3($id, ['is_deleted' => 0, 'status_id' => 'Completed']);
+    $order = $this->getOrder($id);
+    $this->assertSame(self::ORDER_TYPE_1 . '   2x', $order['subject']);
+    $this->assertTrue($order['order_exported']);
+    $this->assertDateIsRecent($order['order_exported_date'], $since);
+  }
+
+  /**
    * Orders created without a status are completed, so they are marked as
    * exported (see the "default status" rows)
    */
