@@ -7,7 +7,6 @@ use Civi\Api4\CustomField;
 use Civi\Api4\OptionValue;
 use Civi\Test;
 use Civi\Test\HeadlessInterface;
-use Civi\Test\HookInterface;
 use Civi\Test\TransactionalInterface;
 use PHPUnit\Framework\TestCase;
 
@@ -19,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  *
  * @group headless
  */
-abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
+abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterface, TransactionalInterface {
 
   /**
    * Label of the order type with value 1
@@ -113,7 +112,9 @@ abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterfac
       ->addWhere('name', '=', 'webshop_information')
       ->execute()
       ->single()['table_name'];
-    return (int) \CRM_Core_DAO::singleValueQuery("SELECT id FROM `$table` WHERE entity_id = %1", [1 => [$activityId, 'Integer']]);
+    $rowId = (int) \CRM_Core_DAO::singleValueQuery("SELECT id FROM `$table` WHERE entity_id = %1", [1 => [$activityId, 'Integer']]);
+    $this->assertGreaterThan(0, $rowId, "activity $activityId has no webshop information");
+    return $rowId;
   }
 
   /**
@@ -131,13 +132,17 @@ abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterfac
   }
 
   /**
-   * Replace webshop field names in $values with their API4 keys
+   * Replace webshop field names in $values with their API4 keys, and a status
+   * name in status_id with status_id:name
    */
   protected function toApi4Values(array $values): array {
     $result = [];
     foreach ($values as $key => $value) {
       if (in_array($key, self::FIELDS, TRUE)) {
         $key = 'webshop_information.' . $key;
+      }
+      elseif ($key === 'status_id' && !is_numeric($value)) {
+        $key = 'status_id:name';
       }
       $result[$key] = $value;
     }
@@ -198,7 +203,7 @@ abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterfac
       'status' => $activity['status_id:name'],
     ];
     foreach (self::FIELDS as $field) {
-      $order[$field] = $activity['webshop_information.' . $field] ?? NULL;
+      $order[$field] = $activity['webshop_information.' . $field];
     }
     return $order;
   }

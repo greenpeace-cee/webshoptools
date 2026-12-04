@@ -17,7 +17,7 @@ class OrderExportedTest extends WebshoptoolsTestCase {
    * Create values, updates, expected "order exported", expected date ('now'
    * for the time of the test)
    */
-  public function exportedProvider(): array {
+  public static function exportedProvider(): array {
     $future = date('Y-m-d H:i:s', strtotime('+1 week'));
     return [
       // create
@@ -31,6 +31,9 @@ class OrderExportedTest extends WebshoptoolsTestCase {
         ['status_id' => 'Completed', 'order_exported' => 0, 'order_exported_date' => self::DATE], [], TRUE, 'now',
       ],
       'completed, exported' => [['status_id' => 'Completed', 'order_exported' => 1], [], TRUE, 'now'],
+      'completed, exported, empty date' => [
+        ['status_id' => 'Completed', 'order_exported' => 1, 'order_exported_date' => ''], [], TRUE, 'now',
+      ],
       'completed, exported, with date' => [
         ['status_id' => 'Completed', 'order_exported' => 1, 'order_exported_date' => self::DATE], [], TRUE, self::DATE,
       ],
@@ -44,6 +47,13 @@ class OrderExportedTest extends WebshoptoolsTestCase {
       'scheduled → completed, not exported, with date' => [
         ['status_id' => 'Scheduled'],
         [['status_id' => 'Completed', 'order_exported' => 0, 'order_exported_date' => self::DATE]],
+        TRUE,
+        'now',
+      ],
+      // the stored date is replaced
+      'scheduled with date → completed, exported' => [
+        ['status_id' => 'Scheduled', 'order_exported_date' => self::DATE],
+        [['status_id' => 'Completed', 'order_exported' => 1]],
         TRUE,
         'now',
       ],
@@ -83,19 +93,23 @@ class OrderExportedTest extends WebshoptoolsTestCase {
    */
   public function testApi4(array $create, array $updates, ?bool $exported, ?string $date): void {
     $since = time();
-    $id = $this->createOrderApi4($this->statusByName($create));
+    $id = $this->createOrderApi4($create);
     foreach ($updates as $update) {
-      $this->updateOrderApi4($id, $this->statusByName($update));
+      $this->updateOrderApi4($id, $update);
     }
     $this->assertExported($id, $exported, $date, $since);
   }
 
-  private function statusByName(array $values): array {
-    if (isset($values['status_id'])) {
-      $values['status_id:name'] = $values['status_id'];
-      unset($values['status_id']);
+  /**
+   * Orders created without a status are completed, so they are marked as
+   * exported (see the "default status" rows)
+   */
+  public function testDefaultStatus(): void {
+    $future = date('Y-m-d H:i:s', strtotime('+1 week'));
+    foreach ([[], ['activity_date_time' => $future]] as $values) {
+      $this->assertSame('Completed', $this->getOrder($this->createOrderApi3($values))['status']);
+      $this->assertSame('Completed', $this->getOrder($this->createOrderApi4($values))['status']);
     }
-    return $values;
   }
 
   private function assertExported(int $id, ?bool $exported, ?string $date, int $since): void {

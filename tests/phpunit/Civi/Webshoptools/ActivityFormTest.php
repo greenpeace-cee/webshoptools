@@ -20,17 +20,27 @@ class ActivityFormTest extends WebshoptoolsTestCase {
    */
   private $targetContactId;
 
+  /**
+   * Request globals before the test: FormWrapper changes them
+   *
+   * @var array
+   */
+  private $globals;
+
   protected function setUp(): void {
     parent::setUp();
+    $this->globals = [$_GET, $_POST, $_REQUEST, $_SERVER['REQUEST_METHOD'] ?? NULL];
     $this->targetContactId = $this->createContact(['first_name' => 'Webshop', 'last_name' => 'Customer']);
   }
 
   protected function tearDown(): void {
-    // FormWrapper leaves the URL parameters behind
-    foreach (['action', 'atype', 'cid', 'id', 'context', 'reset'] as $key) {
-      unset($_GET[$key], $_REQUEST[$key]);
+    [$_GET, $_POST, $_REQUEST, $method] = $this->globals;
+    if ($method === NULL) {
+      unset($_SERVER['REQUEST_METHOD']);
     }
-    $_POST = [];
+    else {
+      $_SERVER['REQUEST_METHOD'] = $method;
+    }
     parent::tearDown();
   }
 
@@ -50,7 +60,7 @@ class ActivityFormTest extends WebshoptoolsTestCase {
     $this->assertFalse($order['order_exported']);
     $this->assertNull($order['order_exported_date']);
 
-    // the form submits the stored values again
+    // the form submits every field, including order_exported = 0 and the empty date
     $this->submitForm($id, 'Completed', [
       'order_type' => 1,
       'shirt_type' => 'M',

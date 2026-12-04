@@ -79,6 +79,7 @@ class ConsumersTest extends WebshoptoolsTestCase {
         \CRM_Core_BAO_CustomField::getFields('Activity', FALSE, FALSE, NULL, NULL, TRUE)
       );
       $params['custom'] = \CRM_Core_BAO_CustomField::postProcess($params, $customFields, $id, 'Activity');
+      $this->assertSame([], $params['custom']);
       $id = (int) civicrm_api3('Activity', 'create', $params)['id'];
 
       $order = $this->getOrder($id);
