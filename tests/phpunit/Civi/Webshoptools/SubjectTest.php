@@ -122,6 +122,26 @@ class SubjectTest extends WebshoptoolsTestCase {
     $this->assertSame(self::ORDER_TYPE_1 . ' Herren/ 1x', $order['subject']);
   }
 
+  /**
+   * Values without an option value (e.g. a deleted order type) appear as is
+   */
+  public function testUnknownOptionValue(): void {
+    $id = $this->createOrderApi4(['order_type' => 99, 'order_count' => 1]);
+    $this->assertSame('99   1x', $this->getOrder($id)['subject']);
+  }
+
+  public function testDeletedOrderTypeOnUpdate(): void {
+    $id = $this->createOrderApi3(['order_type' => 2, 'order_count' => 1]);
+    \Civi\Api4\OptionValue::delete(FALSE)
+      ->addWhere('option_group_id:name', '=', 'order_type')
+      ->addWhere('value', '=', 2)
+      ->execute();
+    $this->updateOrderApi4($id, ['status_id:name' => 'Completed']);
+    $order = $this->getOrder($id);
+    $this->assertSame('Completed', $order['status']);
+    $this->assertSame('2   1x', $order['subject']);
+  }
+
   public function testOtherActivityTypesAreUnchanged(): void {
     $result = civicrm_api3('Activity', 'create', [
       'source_contact_id' => $this->userContactId,
