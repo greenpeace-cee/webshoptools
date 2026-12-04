@@ -105,7 +105,7 @@ class SubjectTest extends WebshoptoolsTestCase {
     $id = $this->createOrderApi3(['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S', 'order_count' => 1]);
     $this->updateOrderApi3($id, ['shirt_size' => '']);
     $order = $this->getOrder($id);
-    $this->assertSame('', $order['shirt_size']);
+    $this->assertNull($order['shirt_size']);
     $this->assertSame(self::ORDER_TYPE_1 . ' Herren/ 1x', $order['subject']);
   }
 

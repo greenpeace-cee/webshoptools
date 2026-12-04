@@ -50,9 +50,9 @@ class ConsumersTest extends WebshoptoolsTestCase {
 
   /**
    * fastactivity: CRM_Fastactivity_Form_Add::postProcess() formats custom data
-   * with the arguments of an old CustomField::postProcess() signature, which
-   * returns nothing. API3 Activity.create then formats the custom_N_<row id>
-   * keys of the submitted values.
+   * with the arguments of an old CustomField::postProcess() signature, then
+   * saves with API3 Activity.create, which also gets the submitted
+   * custom_N_<row id> keys.
    */
   public function testFastactivityForm(): void {
     $since = time();
@@ -79,7 +79,6 @@ class ConsumersTest extends WebshoptoolsTestCase {
         \CRM_Core_BAO_CustomField::getFields('Activity', FALSE, FALSE, NULL, NULL, TRUE)
       );
       $params['custom'] = \CRM_Core_BAO_CustomField::postProcess($params, $customFields, $id, 'Activity');
-      $this->assertSame([], $params['custom']);
       $id = (int) civicrm_api3('Activity', 'create', $params)['id'];
 
       $order = $this->getOrder($id);

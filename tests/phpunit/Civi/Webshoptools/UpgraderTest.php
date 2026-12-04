@@ -240,7 +240,7 @@ class UpgraderTest extends TestCase implements HeadlessInterface {
 
   /**
    * Create an order and set the linked IDs with SQL, as an old install may
-   * have them
+   * have them. API4 already creates the custom row (with field defaults).
    */
   private function createOrder(?int $membershipId, ?int $contributionId): int {
     $id = Activity::create(FALSE)
@@ -255,7 +255,9 @@ class UpgraderTest extends TestCase implements HeadlessInterface {
     }, [$id, $membershipId, $contributionId]));
     \CRM_Core_DAO::executeQuery(
       "INSERT INTO `{$this->table}` (entity_id, `{$this->columns['linked_membership']}`, `{$this->columns['linked_contribution']}`)
-        VALUES ($values)"
+        VALUES ($values)
+        ON DUPLICATE KEY UPDATE `{$this->columns['linked_membership']}` = VALUES(`{$this->columns['linked_membership']}`),
+          `{$this->columns['linked_contribution']}` = VALUES(`{$this->columns['linked_contribution']}`)"
     );
     return $id;
   }
