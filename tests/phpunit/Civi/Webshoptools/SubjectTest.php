@@ -131,10 +131,10 @@ class SubjectTest extends WebshoptoolsTestCase {
   }
 
   /**
-   * The hook goes by the stored activity type: an activity that becomes a
-   * webshop order is left alone
+   * An activity that becomes a webshop order is handled like one
    */
   public function testChangeToWebshopOrder(): void {
+    $since = time();
     $result = civicrm_api3('Activity', 'create', [
       'source_contact_id' => $this->userContactId,
       'activity_type_id' => 'Meeting',
@@ -148,23 +148,21 @@ class SubjectTest extends WebshoptoolsTestCase {
       'order_count' => 1,
     ]);
     $order = $this->getOrder($result['id']);
-    $this->assertSame('Meeting subject', $order['subject']);
-    $this->assertFalse($order['order_exported']);
-    $this->assertNull($order['order_exported_date']);
-  }
-
-  /**
-   * The hook goes by the stored activity type: a webshop order that becomes
-   * another type is still handled
-   */
-  public function testChangeFromWebshopOrder(): void {
-    $since = time();
-    $id = $this->createOrderApi3(['status_id' => 'Scheduled', 'order_type' => 1, 'order_count' => 1]);
-    $this->updateOrderApi3($id, ['activity_type_id' => 'Meeting', 'status_id' => 'Completed', 'subject' => 'Meeting subject']);
-    $order = $this->getOrder($id);
     $this->assertSame(self::ORDER_TYPE_1 . ' 1x', $order['subject']);
     $this->assertTrue($order['order_exported']);
     $this->assertDateIsRecent($order['order_exported_date'], $since);
+  }
+
+  /**
+   * A webshop order that becomes another type is left alone
+   */
+  public function testChangeFromWebshopOrder(): void {
+    $id = $this->createOrderApi3(['status_id' => 'Scheduled', 'order_type' => 1, 'order_count' => 1]);
+    $this->updateOrderApi3($id, ['activity_type_id' => 'Meeting', 'status_id' => 'Completed', 'subject' => 'Meeting subject']);
+    $order = $this->getOrder($id);
+    $this->assertSame('Meeting subject', $order['subject']);
+    $this->assertFalse($order['order_exported']);
+    $this->assertNull($order['order_exported_date']);
   }
 
   public function testOtherActivityTypesAreUnchanged(): void {

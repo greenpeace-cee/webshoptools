@@ -29,9 +29,12 @@ class OrderSubscriber {
     if ($event->entity !== 'Activity' || !in_array($event->action, ['create', 'edit'], TRUE)) {
       return;
     }
+    $typeId = $event->getValue('activity_type_id');
+    if (!empty($typeId) && (int) $typeId !== self::getOrderTypeId()) {
+      return;
+    }
     $stored = $event->action === 'edit' ? self::getStoredActivity((int) $event->id) : NULL;
-    $typeId = $stored ? $stored['activity_type_id'] : $event->getValue('activity_type_id');
-    if ((int) $typeId !== self::getOrderTypeId()) {
+    if ((int) ($typeId ?: ($stored['activity_type_id'] ?? NULL)) !== self::getOrderTypeId()) {
       return;
     }
 
