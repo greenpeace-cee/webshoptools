@@ -30,6 +30,17 @@ class HandleWebShopActivity {
     }
 
     $customFieldsData = self::getWebShopCustomFieldsData($params, $currentActivity);
+
+    // store the count's default, which the subject shows
+    $orderCount = $customFieldsData['order_count'];
+    $defaultCount = $orderCount['custom_field_data']['default_value'] ?? '';
+    if ($operation == 'create' && !$orderCount['is_isset_new_value'] && $defaultCount !== '') {
+      self::setCustomValue('order_count', $defaultCount, $customFieldsData, $params);
+      $customFieldsData['order_count']['is_isset_new_value'] = TRUE;
+      $customFieldsData['order_count']['new_value'] = $defaultCount;
+      $customFieldsData['order_count']['new_value_label'] = $defaultCount;
+    }
+
     $params['subject'] = self::generateSubject($customFieldsData);
 
     if (self::isNeedToUpdateOrderExportedDateField($currentActivity, $params, $operation, $customFieldsData)) {

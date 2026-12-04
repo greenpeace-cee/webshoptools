@@ -21,7 +21,7 @@ class OrderExportedTest extends WebshoptoolsTestCase {
     $future = date('Y-m-d H:i:s', strtotime('+1 week'));
     return [
       // create
-      'scheduled' => [['status_id' => 'Scheduled'], [], NULL, NULL],
+      'scheduled' => [['status_id' => 'Scheduled'], [], FALSE, NULL],
       'completed' => [['status_id' => 'Completed'], [], TRUE, 'now'],
       'default status (completed)' => [[], [], TRUE, 'now'],
       // core sets "Completed" for any activity date (CRM_Activity_BAO_Activity::create())
@@ -72,7 +72,7 @@ class OrderExportedTest extends WebshoptoolsTestCase {
       'completed → scheduled' => [['status_id' => 'Completed'], [['status_id' => 'Scheduled']], TRUE, 'now'],
       // GP-40118 meant to set the date here, but only does so with a status change
       'scheduled, set exported' => [['status_id' => 'Scheduled'], [['order_exported' => 1]], TRUE, NULL],
-      'cancelled' => [['status_id' => 'Scheduled'], [['status_id' => 'Cancelled']], NULL, NULL],
+      'cancelled' => [['status_id' => 'Scheduled'], [['status_id' => 'Cancelled']], FALSE, NULL],
     ];
   }
 

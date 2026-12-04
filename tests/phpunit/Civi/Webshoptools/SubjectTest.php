@@ -33,13 +33,14 @@ class SubjectTest extends WebshoptoolsTestCase {
         ['order_type' => 1, 'order_count' => 1],
         self::ORDER_TYPE_1 . '   1x',
       ],
+      // the count's default
       'no order count' => [
         ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S'],
-        self::ORDER_TYPE_1 . ' Herren/S x',
+        self::ORDER_TYPE_1 . ' Herren/S 1x',
       ],
       'no fields' => [
         [],
-        'x',
+        '1x',
       ],
       'subject is replaced' => [
         ['subject' => 'Custom subject', 'order_type' => 1, 'order_count' => 1],

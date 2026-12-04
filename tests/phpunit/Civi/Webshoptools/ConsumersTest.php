@@ -41,7 +41,8 @@ class ConsumersTest extends WebshoptoolsTestCase {
     $id = (int) civicrm_api3('Activity', 'create', $params)['id'];
 
     $order = $this->getOrder($id);
-    $this->assertSame(self::ORDER_TYPE_2 . ' Damen/L x', $order['subject']);
+    $this->assertSame(self::ORDER_TYPE_2 . ' Damen/L 1x', $order['subject']);
+    $this->assertSame(1, $order['order_count']);
     $this->assertSame('Scheduled', $order['status']);
     $this->assertSame($membershipId, $order['linked_membership']);
     $this->assertFalse($order['order_exported']);
