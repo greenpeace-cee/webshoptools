@@ -38,7 +38,10 @@ class OrderExportedTest extends WebshoptoolsTestCase {
         ['status_id' => 'Completed', 'order_exported' => 1, 'order_exported_date' => self::DATE], [], TRUE, self::DATE,
       ],
       'completed, with date' => [['status_id' => 'Completed', 'order_exported_date' => self::DATE], [], TRUE, self::DATE],
-      'scheduled, exported' => [['status_id' => 'Scheduled', 'order_exported' => 1], [], TRUE, NULL],
+      'scheduled, exported' => [['status_id' => 'Scheduled', 'order_exported' => 1], [], TRUE, 'now'],
+      'scheduled, exported, with date' => [
+        ['status_id' => 'Scheduled', 'order_exported' => 1, 'order_exported_date' => self::DATE], [], TRUE, self::DATE,
+      ],
       // update
       'scheduled → completed' => [['status_id' => 'Scheduled'], [['status_id' => 'Completed']], TRUE, 'now'],
       'scheduled with date → completed' => [
@@ -70,8 +73,13 @@ class OrderExportedTest extends WebshoptoolsTestCase {
         NULL,
       ],
       'completed → scheduled' => [['status_id' => 'Completed'], [['status_id' => 'Scheduled']], TRUE, 'now'],
-      // GP-40118 meant to set the date here, but only does so with a status change
-      'scheduled, set exported' => [['status_id' => 'Scheduled'], [['order_exported' => 1]], TRUE, NULL],
+      'scheduled, set exported' => [['status_id' => 'Scheduled'], [['order_exported' => 1]], TRUE, 'now'],
+      'scheduled, set exported again' => [
+        ['status_id' => 'Scheduled', 'order_exported' => 1, 'order_exported_date' => self::DATE],
+        [['order_exported' => 1]],
+        TRUE,
+        self::DATE,
+      ],
       'cancelled' => [['status_id' => 'Scheduled'], [['status_id' => 'Cancelled']], FALSE, NULL],
     ];
   }
@@ -103,6 +111,21 @@ class OrderExportedTest extends WebshoptoolsTestCase {
   /**
    * Orders in the trash are handled too, e.g. when they are restored
    */
+  /**
+   * An order that was exported without a date keeps it empty on other changes
+   */
+  public function testExportedWithoutDateUnchanged(): void {
+    $id = $this->createOrderApi3(['status_id' => 'Scheduled', 'order_type' => 1]);
+    \CRM_Core_DAO::executeQuery(
+      "UPDATE `{$this->getCustomTable()}` SET order_exported = 1 WHERE entity_id = %1",
+      [1 => [$id, 'Positive']]
+    );
+    $this->updateOrderApi3($id, ['order_count' => 2]);
+    $order = $this->getOrder($id);
+    $this->assertTrue($order['order_exported']);
+    $this->assertNull($order['order_exported_date']);
+  }
+
   public function testRestoreDeletedOrder(): void {
     $since = time();
     $id = $this->createOrderApi3(['status_id' => 'Scheduled', 'order_type' => 1, 'order_count' => 2]);

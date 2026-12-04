@@ -102,16 +102,20 @@ abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterfac
       ->single()['id'];
   }
 
+  protected function getCustomTable(): string {
+    return \Civi\Api4\CustomGroup::get(FALSE)
+      ->addSelect('table_name')
+      ->addWhere('name', '=', 'webshop_information')
+      ->execute()
+      ->single()['table_name'];
+  }
+
   /**
    * ID of the activity's row in the custom value table, as used in form
    * element names (custom_N_<row id>)
    */
   protected function getCustomRowId(int $activityId): int {
-    $table = \Civi\Api4\CustomGroup::get(FALSE)
-      ->addSelect('table_name')
-      ->addWhere('name', '=', 'webshop_information')
-      ->execute()
-      ->single()['table_name'];
+    $table = $this->getCustomTable();
     $rowId = (int) \CRM_Core_DAO::singleValueQuery("SELECT id FROM `$table` WHERE entity_id = %1", [1 => [$activityId, 'Integer']]);
     $this->assertGreaterThan(0, $rowId, "activity $activityId has no webshop information");
     return $rowId;

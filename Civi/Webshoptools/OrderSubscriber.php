@@ -60,6 +60,12 @@ class OrderSubscriber {
       }
       $event->setValue('webshop_information.order_exported', 1);
     }
+    elseif ($given['order_exported'] && !empty($new['order_exported']) && empty($old['order_exported'])) {
+      $date = $given['order_exported_date'] ? $new['order_exported_date'] : $old['order_exported_date'];
+      if (empty($date)) {
+        $event->setValue('webshop_information.order_exported_date', \CRM_Utils_Date::currentDBDate());
+      }
+    }
   }
 
   /**
