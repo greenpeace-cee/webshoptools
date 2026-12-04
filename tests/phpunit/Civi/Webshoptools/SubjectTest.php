@@ -23,7 +23,7 @@ class SubjectTest extends WebshoptoolsTestCase {
       ],
       'no shirt size' => [
         ['order_type' => 1, 'shirt_type' => 'W', 'order_count' => 2],
-        self::ORDER_TYPE_1 . ' Damen  2x',
+        self::ORDER_TYPE_1 . ' Damen 2x',
       ],
       'no shirt type' => [
         ['order_type' => 1, 'shirt_size' => 'XL', 'order_count' => 2],
@@ -31,7 +31,7 @@ class SubjectTest extends WebshoptoolsTestCase {
       ],
       'no shirt fields' => [
         ['order_type' => 1, 'order_count' => 1],
-        self::ORDER_TYPE_1 . '   1x',
+        self::ORDER_TYPE_1 . ' 1x',
       ],
       // the count's default
       'no order count' => [
@@ -44,7 +44,7 @@ class SubjectTest extends WebshoptoolsTestCase {
       ],
       'subject is replaced' => [
         ['subject' => 'Custom subject', 'order_type' => 1, 'order_count' => 1],
-        self::ORDER_TYPE_1 . '   1x',
+        self::ORDER_TYPE_1 . ' 1x',
       ],
     ];
   }
@@ -100,14 +100,14 @@ class SubjectTest extends WebshoptoolsTestCase {
   }
 
   /**
-   * After removing the shirt size, the separator still depends on the old size
+   * After removing the shirt size, the subject has none
    */
   public function testClearedShirtSize(): void {
     $id = $this->createOrderApi3(['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S', 'order_count' => 1]);
     $this->updateOrderApi3($id, ['shirt_size' => '']);
     $order = $this->getOrder($id);
     $this->assertNull($order['shirt_size']);
-    $this->assertSame(self::ORDER_TYPE_1 . ' Herren/ 1x', $order['subject']);
+    $this->assertSame(self::ORDER_TYPE_1 . ' Herren 1x', $order['subject']);
   }
 
   /**
@@ -115,7 +115,7 @@ class SubjectTest extends WebshoptoolsTestCase {
    */
   public function testUnknownOptionValue(): void {
     $id = $this->createOrderApi4(['order_type' => 99, 'order_count' => 1]);
-    $this->assertSame('99   1x', $this->getOrder($id)['subject']);
+    $this->assertSame('99 1x', $this->getOrder($id)['subject']);
   }
 
   public function testDeletedOrderTypeOnUpdate(): void {
@@ -127,7 +127,7 @@ class SubjectTest extends WebshoptoolsTestCase {
     $this->updateOrderApi4($id, ['status_id' => 'Completed']);
     $order = $this->getOrder($id);
     $this->assertSame('Completed', $order['status']);
-    $this->assertSame('2   1x', $order['subject']);
+    $this->assertSame('2 1x', $order['subject']);
   }
 
   /**
@@ -162,7 +162,7 @@ class SubjectTest extends WebshoptoolsTestCase {
     $id = $this->createOrderApi3(['status_id' => 'Scheduled', 'order_type' => 1, 'order_count' => 1]);
     $this->updateOrderApi3($id, ['activity_type_id' => 'Meeting', 'status_id' => 'Completed', 'subject' => 'Meeting subject']);
     $order = $this->getOrder($id);
-    $this->assertSame(self::ORDER_TYPE_1 . '   1x', $order['subject']);
+    $this->assertSame(self::ORDER_TYPE_1 . ' 1x', $order['subject']);
     $this->assertTrue($order['order_exported']);
     $this->assertDateIsRecent($order['order_exported_date'], $since);
   }

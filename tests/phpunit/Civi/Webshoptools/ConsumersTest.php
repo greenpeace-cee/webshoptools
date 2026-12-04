@@ -83,7 +83,7 @@ class ConsumersTest extends WebshoptoolsTestCase {
       $id = (int) civicrm_api3('Activity', 'create', $params)['id'];
 
       $order = $this->getOrder($id);
-      $this->assertSame(self::ORDER_TYPE_1 . "   {$count}x", $order['subject']);
+      $this->assertSame(self::ORDER_TYPE_1 . " {$count}x", $order['subject']);
     }
     $this->assertTrue($order['order_exported']);
     $this->assertDateIsRecent($order['order_exported_date'], $since);

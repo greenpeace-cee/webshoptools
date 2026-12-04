@@ -85,7 +85,7 @@ class ActivityFormTest extends WebshoptoolsTestCase {
       'order_exported_date' => '',
     ]);
     $order = $this->getOrder($this->getLatestOrderId());
-    $this->assertSame(self::ORDER_TYPE_2 . '   1x', $order['subject']);
+    $this->assertSame(self::ORDER_TYPE_2 . ' 1x', $order['subject']);
     $this->assertTrue($order['order_exported']);
     $this->assertDateIsRecent($order['order_exported_date'], $since);
   }

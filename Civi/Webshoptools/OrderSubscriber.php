@@ -102,16 +102,15 @@ class OrderSubscriber {
 
   /**
    * "<order type> <shirt type>/<shirt size> <count>x", with the given values or
-   * else the stored ones
+   * else the stored ones, leaving out empty parts
    */
   private static function getSubject(array $given, array $new, array $old): string {
-    $label = function (string $field) use ($given, $new, $old): string {
-      return self::getLabel($field, $given[$field] ? $new[$field] : $old[$field]);
-    };
-    $sizeGiven = self::getLabel('shirt_size', $new['shirt_size']) !== '';
-    $sizeStored = self::getLabel('shirt_size', $old['shirt_size']) !== '';
-    $separator = ($sizeGiven || $sizeStored) ? '/' : ' ';
-    return trim($label('order_type') . ' ' . $label('shirt_type') . $separator . $label('shirt_size') . ' ' . $label('order_count') . 'x');
+    $labels = [];
+    foreach (['order_type', 'shirt_type', 'shirt_size', 'order_count'] as $field) {
+      $labels[$field] = self::getLabel($field, $given[$field] ? $new[$field] : $old[$field]);
+    }
+    $shirt = $labels['shirt_type'] . ($labels['shirt_size'] === '' ? '' : '/' . $labels['shirt_size']);
+    return implode(' ', array_filter([$labels['order_type'], $shirt, $labels['order_count'] . 'x'], 'strlen'));
   }
 
   /**
