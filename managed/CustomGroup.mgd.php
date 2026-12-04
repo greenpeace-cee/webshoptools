@@ -12,6 +12,8 @@ return [
       'values' => [
         'name' => 'webshop_information',
         'title' => E::ts('Webshop Information'),
+        // production's table name; an update with another name breaks the custom data
+        'table_name' => 'civicrm_value_webshop_information',
         'extends' => 'Activity',
         'extends_entity_column_value:name' => [
           'Webshop Order',
