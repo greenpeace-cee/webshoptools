@@ -23,7 +23,9 @@
   <comments/>
   <classloader>
     <psr4 prefix="Civi\" path="Civi"/>
+    <psr0 prefix="CRM_" path="."/>
   </classloader>
+  <upgrader>CRM_Webshoptools_Upgrader</upgrader>
   <civix>
     <namespace>CRM/Webshoptools</namespace>
     <format>25.01.1</format>
