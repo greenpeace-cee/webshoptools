@@ -558,7 +558,7 @@ return [
         'html_type' => 'Autocomplete-Select',
         'fk_entity' => 'Contribution',
         'is_searchable' => TRUE,
-        'help_post' => E::ts('Hier bitte die CONTRIBUTION_ID eingeben, die für die Bezahlung der Webshoporder verwendet werden soll!'),
+        'help_post' => '',
         'column_name' => 'linked_contribution',
       ],
       'match' => [
@@ -582,7 +582,7 @@ return [
         'html_type' => 'Autocomplete-Select',
         'fk_entity' => 'Membership',
         'is_searchable' => TRUE,
-        'help_post' => E::ts('Hier bitte die MEMBERSHIP_ID eingeben, die für die Bezahlung der Webshoporder verwendet werden soll!'),
+        'help_post' => '',
         'column_name' => 'linked_membership',
       ],
       'match' => [
