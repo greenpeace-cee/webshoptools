@@ -116,7 +116,8 @@ class ActivityFormTest extends WebshoptoolsTestCase {
     }
     $urlParameters = ['atype' => $typeId, 'cid' => $this->targetContactId];
     $urlParameters += $id ? ['action' => 'update', 'id' => $id] : ['action' => 'add'];
-    $this->getTestForm('CRM_Activity_Form_Activity', $values, $urlParameters)->processForm();
+    $form = $this->getTestForm('CRM_Activity_Form_Activity', $values, $urlParameters)->processForm();
+    $this->assertSame([], $form->getValidationOutput());
   }
 
   private function getLatestOrderId(): int {

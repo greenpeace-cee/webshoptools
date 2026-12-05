@@ -1,0 +1,330 @@
+<?php
+
+namespace Civi\Webshoptools;
+
+use Civi\Api4\Activity;
+use Civi\Test\FormTrait;
+use Civi\Webshoptools\Test\LogCapture;
+use Civi\Webshoptools\Test\WebshoptoolsTestCase;
+
+/**
+ * Validation of webshop orders: warnings or errors at the API level, errors in
+ * the activity forms
+ *
+ * @group headless
+ */
+class ValidationTest extends WebshoptoolsTestCase {
+
+  use FormTrait;
+
+  /**
+   * @var int
+   */
+  private $customerId;
+
+  /**
+   * @var \Civi\Webshoptools\Test\LogCapture
+   */
+  private $logCapture;
+
+  /**
+   * Request globals before the test: FormWrapper changes them
+   *
+   * @var array
+   */
+  private $globals;
+
+  protected function setUp(): void {
+    parent::setUp();
+    $this->customerId = $this->createContact(['first_name' => 'Webshop', 'last_name' => 'Customer']);
+    $this->globals = [$_GET, $_POST, $_REQUEST, $_SERVER['REQUEST_METHOD'] ?? NULL];
+    $this->logCapture = LogCapture::start();
+  }
+
+  protected function tearDown(): void {
+    $this->logCapture->stop();
+    // settings are cached outside the test transaction
+    \Civi::settings()->revert('webshoptools_validation');
+    [$_GET, $_POST, $_REQUEST, $method] = $this->globals;
+    if ($method === NULL) {
+      unset($_SERVER['REQUEST_METHOD']);
+    }
+    else {
+      $_SERVER['REQUEST_METHOD'] = $method;
+    }
+    parent::tearDown();
+  }
+
+  /**
+   * Values to create (merged over a valid order), updates, fields with errors.
+   * "CONTRIBUTION" and "MEMBERSHIP" stand for existing records.
+   */
+  public static function ruleProvider(): array {
+    $future = date('Y-m-d H:i:s', strtotime('+1 week'));
+    return [
+      'valid' => [[], [], []],
+      'valid, completed' => [['status_id' => 'Completed'], [], []],
+      'completed, not exported' => [
+        ['status_id' => 'Completed'], [['order_exported' => FALSE, 'order_exported_date' => NULL]], ['order_exported'],
+      ],
+      'export date, not exported' => [['order_exported_date' => '2024-01-15'], [], ['order_exported_date']],
+      'exported, no export date' => [['status_id' => 'Completed'], [['order_exported_date' => NULL]], ['order_exported_date']],
+      'export date in the future' => [
+        ['status_id' => 'Completed', 'order_exported' => TRUE, 'order_exported_date' => $future], [], ['order_exported_date'],
+      ],
+      'exported, not completed' => [['order_exported' => TRUE], [], ['status_id']],
+      'reopened' => [['status_id' => 'Completed'], [['status_id' => 'Scheduled']], ['status_id']],
+      'no order type' => [['order_type' => NULL], [], ['order_type']],
+      'no count' => [['order_count' => NULL], [], ['order_count']],
+      'count 0' => [['order_count' => 0], [], ['order_count']],
+      'shirt type without size' => [['shirt_size' => NULL], [], ['shirt_size']],
+      'shirt size without type' => [['shirt_type' => NULL], [], ['shirt_type']],
+      'unknown order type' => [['order_type' => '99'], [], ['order_type']],
+      'free order, payment received' => [
+        ['free_order' => TRUE, 'payment_received' => TRUE, 'linked_membership' => 'MEMBERSHIP'], [], ['payment_received'],
+      ],
+      'free order, linked contribution' => [['free_order' => TRUE, 'linked_contribution' => 'CONTRIBUTION'], [], ['linked_contribution']],
+      'payment received, no link' => [['payment_received' => TRUE], [], ['payment_received']],
+      'payment received, linked membership' => [['payment_received' => TRUE, 'linked_membership' => 'MEMBERSHIP'], [], []],
+      'no contact' => [['target_contact_id' => []], [], ['target_contact_id']],
+      'exported order changed (forms only)' => [['status_id' => 'Completed'], [['shirt_size' => 'XL']], []],
+    ];
+  }
+
+  /**
+   * @dataProvider ruleProvider
+   */
+  public function testWarning(array $create, array $updates, array $errorFields): void {
+    $id = $this->createValidOrder($create);
+    foreach ($updates as $update) {
+      $this->updateOrderApi4($id, $this->replacePlaceholders($update));
+    }
+    $this->assertSame($errorFields, $this->getWarnedFields());
+  }
+
+  /**
+   * Warnings name the order and the problem
+   */
+  public function testWarningMessage(): void {
+    $id = $this->createValidOrder(['status_id' => 'Completed']);
+    $this->updateOrderApi4($id, ['status_id' => 'Scheduled']);
+    $this->assertSame(
+      ["Webshop order $id: An exported order can't be reopened."],
+      $this->logCapture->getMessages('warning')
+    );
+  }
+
+  /**
+   * A disabled order type can't be chosen, but stays on existing orders
+   */
+  public function testDisabledOrderType(): void {
+    $id = $this->createValidOrder(['order_type' => 2]);
+    \Civi\Api4\OptionValue::update(FALSE)
+      ->addWhere('option_group_id:name', '=', 'order_type')
+      ->addWhere('value', '=', 2)
+      ->addValue('is_active', FALSE)
+      ->execute();
+    $this->updateOrderApi4($id, ['order_count' => 3]);
+    $this->assertSame([], $this->getWarnedFields($id));
+    $this->createValidOrder(['order_type' => 2]);
+    $this->assertSame(['order_type'], $this->getWarnedFields());
+  }
+
+  public function testEnforceApi4(): void {
+    \Civi::settings()->set('webshoptools_validation', 'enforce');
+    $id = $this->createValidOrder();
+    try {
+      $this->updateOrderApi4($id, ['order_count' => 0, 'shirt_size' => NULL]);
+      $this->fail('The update was not rejected');
+    }
+    catch (\CRM_Core_Exception $e) {
+      $this->assertSame(['order_count', 'shirt_size'], array_keys($e->getErrorData()['validation']));
+    }
+    $this->assertSame(1, $this->getOrder($id)['order_count']);
+    $this->assertSame([], $this->logCapture->getMessages('warning'));
+  }
+
+  public function testEnforceApi3(): void {
+    \Civi::settings()->set('webshoptools_validation', 'enforce');
+    $this->expectException(\CRM_Core_Exception::class);
+    $this->expectExceptionMessage('The order type is required.');
+    civicrm_api3('Activity', 'create', $this->toApi3Params([
+      'source_contact_id' => $this->userContactId,
+      'target_contact_id' => $this->customerId,
+      'activity_type_id' => 'Webshop Order',
+      'order_count' => 1,
+    ]));
+  }
+
+  public function testEnforceAllowsValidOrders(): void {
+    \Civi::settings()->set('webshoptools_validation', 'enforce');
+    $id = $this->createValidOrder();
+    $this->updateOrderApi4($id, ['status_id' => 'Completed']);
+    $this->assertTrue($this->getOrder($id)['order_exported']);
+  }
+
+  public function testFormErrors(): void {
+    $form = $this->submitForm(NULL, 'Completed', ['order_type' => 1, 'shirt_type' => 'M', 'order_count' => 0], FALSE);
+    $this->assertSame($this->sorted([
+      'custom_' . $this->getFieldId('order_count') . '_-1',
+      'custom_' . $this->getFieldId('shirt_size') . '_-1',
+      'target_contact_id',
+    ]), $this->sorted(array_keys($form->getValidationOutput())));
+  }
+
+  /**
+   * Forms also reject changes to exported orders
+   */
+  public function testFormRejectsChangesToExportedOrders(): void {
+    $id = $this->createValidOrder(['status_id' => 'Completed']);
+    $values = ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'XL', 'order_count' => 1, 'order_exported' => 1];
+    $form = $this->submitForm($id, 'Completed', $values, TRUE);
+    $row = $this->getCustomRowId($id);
+    $this->assertSame(
+      ['custom_' . $this->getFieldId('shirt_size') . "_$row" => "An exported order can't be changed."],
+      $form->getValidationOutput()
+    );
+  }
+
+  /**
+   * Forms accept valid orders, including completing one
+   */
+  public function testFormAcceptsValidOrder(): void {
+    $id = $this->createValidOrder();
+    $values = ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S', 'order_count' => 2, 'order_exported' => 0];
+    $form = $this->submitForm($id, 'Completed', $values, TRUE);
+    $this->assertSame([], $form->getValidationOutput());
+  }
+
+  /**
+   * fastactivity: CRM_Fastactivity_Form_Add posts the same fields as the core
+   * form; core calls the validateForm hook with its class name.
+   */
+  public function testFastactivityForm(): void {
+    $typeId = (int) \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_type_id', 'Webshop Order');
+    $fields = [
+      'activity_type_id' => $typeId,
+      'status_id' => \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_status_id', 'Scheduled'),
+      'target_contact_id' => '',
+      'custom_' . $this->getFieldId('order_type') . '_-1' => '1',
+      'custom_' . $this->getFieldId('order_count') . '_-1' => '1',
+    ];
+    $form = new class($typeId) {
+
+      /**
+       * @var array
+       */
+      private $vars;
+
+      public function __construct(int $typeId) {
+        $this->vars = ['_action' => \CRM_Core_Action::ADD, '_activityId' => NULL, '_activityTypeId' => $typeId];
+      }
+
+      public function getVar($name) {
+        return $this->vars[$name];
+      }
+
+    };
+    $files = $errors = [];
+    \CRM_Utils_Hook::validateForm('CRM_Fastactivity_Form_Add', $fields, $files, $form, $errors);
+    $this->assertSame(['target_contact_id' => 'An order needs a contact.'], $errors);
+  }
+
+  /**
+   * Create an order through API4: a valid one, with $values merged over it
+   */
+  private function createValidOrder(array $values = []): int {
+    return $this->createOrderApi4($this->replacePlaceholders($values + [
+      'status_id' => 'Scheduled',
+      'order_type' => 1,
+      'shirt_type' => 'M',
+      'shirt_size' => 'S',
+      'order_count' => 1,
+      'target_contact_id' => [$this->customerId],
+    ]));
+  }
+
+  private function replacePlaceholders(array $values): array {
+    foreach ($values as $key => $value) {
+      if ($value === 'MEMBERSHIP') {
+        $values[$key] = $this->createMembership();
+      }
+      elseif ($value === 'CONTRIBUTION') {
+        $values[$key] = \Civi\Api4\Contribution::create(FALSE)
+          ->addValue('contact_id', $this->customerId)
+          ->addValue('financial_type_id:name', 'Donation')
+          ->addValue('total_amount', 10)
+          ->execute()
+          ->single()['id'];
+      }
+    }
+    return $values;
+  }
+
+  private function createMembership(): int {
+    $organizationId = $this->createContact(['contact_type' => 'Organization', 'organization_name' => 'Greenpeace']);
+    $typeId = \Civi\Api4\MembershipType::create(FALSE)
+      ->addValue('name', 'Förderer')
+      ->addValue('member_of_contact_id', $organizationId)
+      ->addValue('financial_type_id:name', 'Member Dues')
+      ->addValue('duration_unit', 'year')
+      ->addValue('duration_interval', 1)
+      ->addValue('period_type', 'rolling')
+      ->execute()
+      ->single()['id'];
+    return \Civi\Api4\Membership::create(FALSE)
+      ->addValue('contact_id', $this->customerId)
+      ->addValue('membership_type_id', $typeId)
+      ->execute()
+      ->single()['id'];
+  }
+
+  /**
+   * Fields named in the warnings of this test (only those about order $id, if
+   * given), sorted
+   */
+  private function getWarnedFields(?int $id = NULL): array {
+    $prefix = $id ? "Webshop order $id:" : 'Webshop order ';
+    $fields = [];
+    foreach ($this->logCapture->records as $record) {
+      if ($record['level'] === 'warning' && str_starts_with($record['message'], $prefix)) {
+        $fields = array_merge($fields, array_keys($record['context']['webshoptools_errors']));
+      }
+    }
+    return $this->sorted(array_unique($fields));
+  }
+
+  private function sorted(array $values): array {
+    sort($values);
+    return array_values($values);
+  }
+
+  /**
+   * Validate (and save, if $id is set and the form is valid) the activity form
+   *
+   * @param array $fields
+   *   webshop fields by name
+   */
+  private function submitForm(?int $id, string $status, array $fields, bool $withContact): \Civi\Test\FormWrapper {
+    $typeId = (int) \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_type_id', 'Webshop Order');
+    $values = [
+      'activity_type_id' => $typeId,
+      'source_contact_id' => $this->userContactId,
+      'target_contact_id' => $withContact ? (string) $this->customerId : '',
+      'subject' => 'Entered subject',
+      'activity_date_time' => date('Y-m-d H:i:s'),
+      'status_id' => \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_status_id', $status),
+      'priority_id' => \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'priority_id', 'Normal'),
+      'allowRepeatConfigToSubmit' => 0,
+    ];
+    $rowId = $id ? $this->getCustomRowId($id) : -1;
+    foreach ($fields as $name => $value) {
+      $values['custom_' . $this->getFieldId($name) . '_' . $rowId] = $value;
+    }
+    $urlParameters = ['atype' => $typeId, 'cid' => $this->customerId];
+    $urlParameters += $id ? ['action' => 'update', 'id' => $id] : ['action' => 'add'];
+    return $this->getTestForm('CRM_Activity_Form_Activity', $values, $urlParameters)
+      ->processForm(\Civi\Test\FormWrapper::VALIDATED);
+  }
+
+}
