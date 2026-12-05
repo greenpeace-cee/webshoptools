@@ -169,6 +169,31 @@ class SubjectTest extends WebshoptoolsTestCase {
     $this->assertNull($order['order_exported_date']);
   }
 
+  /**
+   * Other extensions' pre hooks (default priority -100) run first: values they
+   * set for saving are used, others are not
+   */
+  public function testOtherPreHooks(): void {
+    $listener = function (\Civi\Core\Event\PreEvent $event) {
+      if ($event->entity === 'Activity') {
+        $event->setValue('webshop_information.order_count', 7);
+        // not saved by core
+        $event->params['webshop_information.shirt_size'] = 'XL';
+      }
+    };
+    \Civi::dispatcher()->addListener('hook_civicrm_pre', $listener, -100);
+    try {
+      $id = $this->createOrderApi3(['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S', 'order_count' => 1]);
+    }
+    finally {
+      \Civi::dispatcher()->removeListener('hook_civicrm_pre', $listener);
+    }
+    $order = $this->getOrder($id);
+    $this->assertSame(7, $order['order_count']);
+    $this->assertSame('S', $order['shirt_size']);
+    $this->assertSame(self::ORDER_TYPE_1 . ' Herren/S 7x', $order['subject']);
+  }
+
   public function testOtherActivityTypesAreUnchanged(): void {
     $result = civicrm_api3('Activity', 'create', [
       'source_contact_id' => $this->userContactId,

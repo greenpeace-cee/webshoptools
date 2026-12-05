@@ -98,10 +98,10 @@ class WebshopOrder {
   public static function fromPreEvent(PreEvent $event): ?self {
     $values = [];
     foreach (self::FIELDS as $field) {
-      // only values core saves: not API3's NULL custom_N keys, which never reach 'custom'
-      $name = "webshop_information.$field";
-      if (!empty($event->params['custom'][self::getFieldId($field)]) || array_key_exists($name, $event->params)) {
-        $values[$field] = $event->getValue($name);
+      // only what core saves: $params['custom'] (API3 leaves NULL custom_N values out of it)
+      $custom = $event->params['custom'][self::getFieldId($field)] ?? NULL;
+      if (!empty($custom)) {
+        $values[$field] = self::formatValue($field, reset($custom)['value'] ?? NULL);
       }
     }
     return self::create(
@@ -128,7 +128,7 @@ class WebshopOrder {
     foreach (self::FIELDS as $field) {
       $key = self::findFormKey($fields, $field);
       if ($key !== NULL) {
-        $values[$field] = self::formatFormValue($field, $fields[$key]);
+        $values[$field] = self::formatValue($field, $fields[$key]);
       }
     }
     $order = self::create(
@@ -369,9 +369,9 @@ class WebshopOrder {
   }
 
   /**
-   * Submitted value in the form getValue() of the pre hook returns it
+   * Value as PreEvent::getValue() returns it (booleans as bool)
    */
-  private static function formatFormValue(string $field, $value) {
+  private static function formatValue(string $field, $value) {
     $dataType = \CRM_Core_BAO_CustomField::getFieldByName("webshop_information.$field")['data_type'] ?? NULL;
     if ($dataType === 'Boolean' && $value !== NULL && $value !== '') {
       return (bool) $value;
