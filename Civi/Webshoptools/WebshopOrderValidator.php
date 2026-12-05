@@ -85,7 +85,8 @@ class WebshopOrderValidator {
       $errors['payment_received'] = E::ts('A received payment needs a linked membership or contribution.');
     }
 
-    if ($order->getTargetCount() !== 1) {
+    $targetCount = $order->getTargetCount();
+    if ($order->isOnePerContact() ? $targetCount === 0 : $targetCount !== 1) {
       $errors['target_contact_id'] = E::ts('An order needs exactly one contact.');
     }
 

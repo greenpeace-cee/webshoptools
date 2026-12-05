@@ -86,6 +86,13 @@ class WebshopOrder {
   private $filled = [];
 
   /**
+   * Whether a form creates one order per target contact
+   *
+   * @var bool
+   */
+  private $isOnePerContact = FALSE;
+
+  /**
    * The order an activity save makes, NULL if it isn't a webshop order
    */
   public static function fromPreEvent(PreEvent $event): ?self {
@@ -124,13 +131,18 @@ class WebshopOrder {
         $values[$field] = self::formatFormValue($field, $fields[$key]);
       }
     }
-    return self::create(
+    $order = self::create(
       $activityId,
       $fields['activity_type_id'] ?? $activityTypeId,
       $fields['status_id'] ?? NULL,
       $fields['target_contact_id'] ?? NULL,
       $values
     );
+    if ($order && $order->isNew()) {
+      // core form: "separation", fastactivity: "is_multi_activity"
+      $order->isOnePerContact = ($fields['separation'] ?? NULL) === 'separate' || !empty($fields['is_multi_activity']);
+    }
+    return $order;
   }
 
   /**
@@ -243,6 +255,14 @@ class WebshopOrder {
 
   public function getStoredStatusId(): ?int {
     return isset($this->stored['status_id']) ? (int) $this->stored['status_id'] : NULL;
+  }
+
+  /**
+   * Whether a form creates one order per target contact, so each order gets
+   * one of them
+   */
+  public function isOnePerContact(): bool {
+    return $this->isOnePerContact;
   }
 
   /**

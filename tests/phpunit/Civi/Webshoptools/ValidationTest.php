@@ -242,15 +242,31 @@ class ValidationTest extends WebshoptoolsTestCase {
   }
 
   /**
+   * Forms can create one order per contact: then each order has one contact
+   */
+  public function testFormOneOrderPerContact(): void {
+    $contacts = $this->customerId . ',' . $this->createContact();
+    $errors = $this->runValidateFormHook('CRM_Activity_Form_Activity', \CRM_Core_Action::ADD, ['target_contact_id' => $contacts]);
+    $this->assertSame(['target_contact_id'], array_keys($errors));
+    $fields = ['target_contact_id' => $contacts, 'separation' => 'separate'];
+    $this->assertSame([], $this->runValidateFormHook('CRM_Activity_Form_Activity', \CRM_Core_Action::ADD, $fields));
+    $fields = ['target_contact_id' => $contacts, 'is_multi_activity' => '1'];
+    $this->assertSame([], $this->runValidateFormHook('CRM_Fastactivity_Form_Add', \CRM_Core_Action::ADD, $fields));
+    $fields = ['target_contact_id' => '', 'separation' => 'separate'];
+    $errors = $this->runValidateFormHook('CRM_Activity_Form_Activity', \CRM_Core_Action::ADD, $fields);
+    $this->assertSame(['target_contact_id'], array_keys($errors));
+  }
+
+  /**
    * The core form is also used by the contact search task "Add activity"
    * (actions other than add/update); views and deletions aren't validated
    */
   public function testFormActions(): void {
-    foreach ([\CRM_Core_Action::BASIC, \CRM_Core_Action::COPY] as $action) {
+    foreach ([\CRM_Core_Action::BASIC, \CRM_Core_Action::ADVANCED, \CRM_Core_Action::PROFILE, \CRM_Core_Action::COPY] as $action) {
       $errors = $this->runValidateFormHook('CRM_Activity_Form_Activity', $action, ['target_contact_id' => '']);
       $this->assertSame(['target_contact_id'], array_keys($errors), "action $action");
     }
-    foreach ([\CRM_Core_Action::VIEW, \CRM_Core_Action::DELETE] as $action) {
+    foreach ([\CRM_Core_Action::VIEW, \CRM_Core_Action::DELETE, \CRM_Core_Action::RENEW] as $action) {
       $errors = $this->runValidateFormHook('CRM_Activity_Form_Activity', $action, ['target_contact_id' => '']);
       $this->assertSame([], $errors, "action $action");
     }
