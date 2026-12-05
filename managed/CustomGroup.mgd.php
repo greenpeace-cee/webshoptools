@@ -12,6 +12,8 @@ return [
       'values' => [
         'name' => 'webshop_information',
         'title' => E::ts('Webshop Information'),
+        // production's table name; an update with another name breaks the custom data
+        'table_name' => 'civicrm_value_webshop_information',
         'extends' => 'Activity',
         'extends_entity_column_value:name' => [
           'Webshop Order',
@@ -51,7 +53,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -95,7 +97,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -198,7 +200,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -423,7 +425,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -446,7 +448,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -470,7 +472,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -493,7 +495,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -516,7 +518,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -539,7 +541,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -554,15 +556,16 @@ return [
         'custom_group_id.name' => 'webshop_information',
         'name' => 'linked_contribution',
         'label' => E::ts('Linked Contribution'),
-        'data_type' => 'Int',
-        'html_type' => 'Text',
+        'data_type' => 'EntityReference',
+        'html_type' => 'Autocomplete-Select',
+        'fk_entity' => 'Contribution',
         'is_searchable' => TRUE,
-        'help_post' => E::ts('Hier bitte die CONTRIBUTION_ID eingeben, die für die Bezahlung der Webshoporder verwendet werden soll!'),
+        'help_post' => '',
         'column_name' => 'linked_contribution',
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -577,15 +580,16 @@ return [
         'custom_group_id.name' => 'webshop_information',
         'name' => 'linked_membership',
         'label' => E::ts('Linked Membership'),
-        'data_type' => 'Int',
-        'html_type' => 'Text',
+        'data_type' => 'EntityReference',
+        'html_type' => 'Autocomplete-Select',
+        'fk_entity' => 'Membership',
         'is_searchable' => TRUE,
-        'help_post' => E::ts('Hier bitte die MEMBERSHIP_ID eingeben, die für die Bezahlung der Webshoporder verwendet werden soll!'),
+        'help_post' => '',
         'column_name' => 'linked_membership',
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],
@@ -612,7 +616,7 @@ return [
       ],
       'match' => [
         'name',
-        'custom_group_id'
+        'custom_group_id',
       ],
     ],
   ],

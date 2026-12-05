@@ -8,8 +8,8 @@ The extension is licensed under [AGPL-3.0](LICENSE.txt).
 
 ## Requirements
 
-* PHP v7.0+
-* CiviCRM 5.19+
+* PHP 8.5+
+* CiviCRM 6.21+
 
 ## Installation (Web UI)
 
@@ -39,3 +39,14 @@ cv en webshoptools
 
 * Subject of "Webshop Order" activities is automatically generated based on the
   template `{order_type}[ {shirt_type}/{shirt_size}] {number_of_items}x`
+* Webshop orders are validated. The activity forms reject invalid orders.
+  Other changes (API, SearchKit) log a warning, or are rejected if the setting
+  `webshoptools_validation` is `enforce`.
+
+## Development
+
+Run the tests in a buildkit/civibuild environment:
+
+```bash
+CIVICRM_UF=UnitTests phpunit9
+```
