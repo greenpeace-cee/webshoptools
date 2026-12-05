@@ -16,7 +16,11 @@ class WebshopOrderSubscriber {
    */
   private const FORMS = ['CRM_Activity_Form_Activity', 'CRM_Fastactivity_Form_Add'];
 
-  #[CiviEventListener(event: 'hook_civicrm_pre')]
+  /**
+   * Runs after other extensions' hook_civicrm_pre implementations (priority
+   * -100), so validation sees the values that are saved
+   */
+  #[CiviEventListener(event: 'hook_civicrm_pre', priority: -110)]
   public function onPre(PreEvent $event): void {
     if ($event->entity !== 'Activity' || !in_array($event->action, ['create', 'edit'], TRUE)) {
       return;
