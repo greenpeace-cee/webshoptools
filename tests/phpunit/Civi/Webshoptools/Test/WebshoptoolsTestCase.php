@@ -55,6 +55,13 @@ abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterfac
    */
   protected $userContactId;
 
+  /**
+   * Request globals before the test: FormWrapper changes them
+   *
+   * @var array
+   */
+  private $requestGlobals;
+
   public function setUpHeadless() {
     return Test::headless()
       ->installMe(__DIR__)
@@ -63,6 +70,7 @@ abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterfac
 
   protected function setUp(): void {
     parent::setUp();
+    $this->requestGlobals = [$_GET, $_POST, $_REQUEST, $_SERVER['REQUEST_METHOD'] ?? NULL];
     // the extension doesn't ship order types, production has its own
     foreach ([1 => self::ORDER_TYPE_1, 2 => self::ORDER_TYPE_2] as $value => $label) {
       OptionValue::create(FALSE)
@@ -78,6 +86,13 @@ abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterfac
   }
 
   protected function tearDown(): void {
+    [$_GET, $_POST, $_REQUEST, $method] = $this->requestGlobals;
+    if ($method === NULL) {
+      unset($_SERVER['REQUEST_METHOD']);
+    }
+    else {
+      $_SERVER['REQUEST_METHOD'] = $method;
+    }
     \CRM_Core_Session::singleton()->set('userID', NULL);
     parent::tearDown();
   }
@@ -89,6 +104,27 @@ abstract class WebshoptoolsTestCase extends TestCase implements HeadlessInterfac
         'first_name' => 'Test',
         'last_name' => 'Contact',
       ])
+      ->execute()
+      ->single()['id'];
+  }
+
+  /**
+   * Create a membership (with its type and organization) for a contact
+   */
+  protected function createMembership(int $contactId): int {
+    $organizationId = $this->createContact(['contact_type' => 'Organization', 'organization_name' => 'Greenpeace']);
+    $typeId = \Civi\Api4\MembershipType::create(FALSE)
+      ->addValue('name', 'Förderer')
+      ->addValue('member_of_contact_id', $organizationId)
+      ->addValue('financial_type_id:name', 'Member Dues')
+      ->addValue('duration_unit', 'year')
+      ->addValue('duration_interval', 1)
+      ->addValue('period_type', 'rolling')
+      ->execute()
+      ->single()['id'];
+    return \Civi\Api4\Membership::create(FALSE)
+      ->addValue('contact_id', $contactId)
+      ->addValue('membership_type_id', $typeId)
       ->execute()
       ->single()['id'];
   }

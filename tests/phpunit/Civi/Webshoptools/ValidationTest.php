@@ -26,31 +26,16 @@ class ValidationTest extends WebshoptoolsTestCase {
    */
   private $logCapture;
 
-  /**
-   * Request globals before the test: FormWrapper changes them
-   *
-   * @var array
-   */
-  private $globals;
-
   protected function setUp(): void {
     parent::setUp();
     $this->customerId = $this->createContact(['first_name' => 'Webshop', 'last_name' => 'Customer']);
-    $this->globals = [$_GET, $_POST, $_REQUEST, $_SERVER['REQUEST_METHOD'] ?? NULL];
     $this->logCapture = LogCapture::start();
   }
 
   protected function tearDown(): void {
-    $this->logCapture->stop();
+    $this->logCapture?->stop();
     // settings are cached outside the test transaction
     \Civi::settings()->revert('webshoptools_validation');
-    [$_GET, $_POST, $_REQUEST, $method] = $this->globals;
-    if ($method === NULL) {
-      unset($_SERVER['REQUEST_METHOD']);
-    }
-    else {
-      $_SERVER['REQUEST_METHOD'] = $method;
-    }
     parent::tearDown();
   }
 
@@ -86,14 +71,18 @@ class ValidationTest extends WebshoptoolsTestCase {
       'shirt type without size' => [['shirt_size' => NULL], [], ['shirt_size']],
       'shirt size without type' => [['shirt_type' => NULL], [], ['shirt_type']],
       'unknown order type' => [['order_type' => '99'], [], ['order_type']],
+      'unknown shirt type and size' => [['shirt_type' => 'Z', 'shirt_size' => 'XXL'], [], ['shirt_size', 'shirt_type']],
       'free order, payment received' => [
         ['free_order' => TRUE, 'payment_received' => TRUE, 'linked_membership' => 'MEMBERSHIP'], [], ['payment_received'],
       ],
       'free order, linked contribution' => [['free_order' => TRUE, 'linked_contribution' => 'CONTRIBUTION'], [], ['linked_contribution']],
       'payment received, no link' => [['payment_received' => TRUE], [], ['payment_received']],
       'payment received, linked membership' => [['payment_received' => TRUE, 'linked_membership' => 'MEMBERSHIP'], [], []],
+      'payment received, linked contribution' => [['payment_received' => TRUE, 'linked_contribution' => 'CONTRIBUTION'], [], []],
       'no contact' => [['target_contact_id' => []], [], ['target_contact_id']],
       'two contacts' => [['target_contact_id' => ['CUSTOMER', 'CONTACT']], [], ['target_contact_id']],
+      'update without contacts given' => [[], [['order_count' => 2]], []],
+      'no contact, update' => [['target_contact_id' => []], [['order_count' => 2]], ['target_contact_id']],
       'exported order changed (forms only)' => [['status_id' => 'Completed'], [['shirt_size' => 'XL']], []],
     ];
   }
@@ -185,7 +174,7 @@ class ValidationTest extends WebshoptoolsTestCase {
   }
 
   public function testFormErrors(): void {
-    $form = $this->submitForm(NULL, 'Completed', ['order_type' => 1, 'shirt_type' => 'M', 'order_count' => 0], FALSE);
+    $form = $this->validateForm(NULL, 'Completed', ['order_type' => 1, 'shirt_type' => 'M', 'order_count' => 0], FALSE);
     $this->assertSame($this->sorted([
       'custom_' . $this->getFieldId('order_count') . '_-1',
       'custom_' . $this->getFieldId('shirt_size') . '_-1',
@@ -193,16 +182,28 @@ class ValidationTest extends WebshoptoolsTestCase {
     ]), $this->sorted(array_keys($form->getValidationOutput())));
   }
 
+  public static function lockedFieldProvider(): array {
+    return [
+      ['order_type', 2],
+      ['shirt_type', 'W'],
+      ['shirt_size', 'XL'],
+      ['order_count', 2],
+    ];
+  }
+
   /**
    * Forms also reject changes to exported orders
+   *
+   * @dataProvider lockedFieldProvider
    */
-  public function testFormRejectsChangesToExportedOrders(): void {
+  public function testFormRejectsChangesToExportedOrders(string $field, $value): void {
     $id = $this->createValidOrder(['status_id' => 'Completed']);
-    $values = ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'XL', 'order_count' => 1, 'order_exported' => 1];
-    $form = $this->submitForm($id, 'Completed', $values, TRUE);
+    $values = ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S', 'order_count' => 1, 'order_exported' => 1];
+    $values[$field] = $value;
+    $form = $this->validateForm($id, 'Completed', $values, TRUE);
     $row = $this->getCustomRowId($id);
     $this->assertSame(
-      ['custom_' . $this->getFieldId('shirt_size') . "_$row" => "An exported order can't be changed."],
+      ['custom_' . $this->getFieldId($field) . "_$row" => "An exported order can't be changed."],
       $form->getValidationOutput()
     );
   }
@@ -214,7 +215,7 @@ class ValidationTest extends WebshoptoolsTestCase {
   public function testFormErrorOnFieldNotPosted(): void {
     $id = $this->createValidOrder();
     $this->updateOrderApi4($id, ['order_count' => NULL]);
-    $form = $this->submitForm($id, 'Scheduled', ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S'], TRUE);
+    $form = $this->validateForm($id, 'Scheduled', ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S'], TRUE);
     $this->assertSame(
       ['custom_' . $this->getFieldId('order_count') . '_' . $this->getCustomRowId($id)],
       array_keys($form->getValidationOutput())
@@ -227,7 +228,7 @@ class ValidationTest extends WebshoptoolsTestCase {
   public function testFormAcceptsValidOrder(): void {
     $id = $this->createValidOrder();
     $values = ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S', 'order_count' => 2, 'order_exported' => 0];
-    $form = $this->submitForm($id, 'Completed', $values, TRUE);
+    $form = $this->validateForm($id, 'Completed', $values, TRUE);
     $this->assertSame([], $form->getValidationOutput());
   }
 
@@ -314,7 +315,7 @@ class ValidationTest extends WebshoptoolsTestCase {
         }, $value);
       }
       elseif ($value === 'MEMBERSHIP') {
-        $values[$key] = $this->createMembership();
+        $values[$key] = $this->createMembership($this->customerId);
       }
       elseif ($value === 'CONTRIBUTION') {
         $values[$key] = \Civi\Api4\Contribution::create(FALSE)
@@ -326,24 +327,6 @@ class ValidationTest extends WebshoptoolsTestCase {
       }
     }
     return $values;
-  }
-
-  private function createMembership(): int {
-    $organizationId = $this->createContact(['contact_type' => 'Organization', 'organization_name' => 'Greenpeace']);
-    $typeId = \Civi\Api4\MembershipType::create(FALSE)
-      ->addValue('name', 'Förderer')
-      ->addValue('member_of_contact_id', $organizationId)
-      ->addValue('financial_type_id:name', 'Member Dues')
-      ->addValue('duration_unit', 'year')
-      ->addValue('duration_interval', 1)
-      ->addValue('period_type', 'rolling')
-      ->execute()
-      ->single()['id'];
-    return \Civi\Api4\Membership::create(FALSE)
-      ->addValue('contact_id', $this->customerId)
-      ->addValue('membership_type_id', $typeId)
-      ->execute()
-      ->single()['id'];
   }
 
   /**
@@ -378,7 +361,7 @@ class ValidationTest extends WebshoptoolsTestCase {
    * @param bool $withContact
    *   whether to submit a target contact
    */
-  private function submitForm(?int $id, string $status, array $fields, bool $withContact): \Civi\Test\FormWrapper {
+  private function validateForm(?int $id, string $status, array $fields, bool $withContact): \Civi\Test\FormWrapper {
     $typeId = (int) \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_type_id', 'Webshop Order');
     $values = [
       'activity_type_id' => $typeId,
@@ -388,6 +371,7 @@ class ValidationTest extends WebshoptoolsTestCase {
       'activity_date_time' => date('Y-m-d H:i:s'),
       'status_id' => \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_status_id', $status),
       'priority_id' => \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'priority_id', 'Normal'),
+      'hidden_custom' => 1,
       'allowRepeatConfigToSubmit' => 0,
     ];
     $rowId = $id ? $this->getCustomRowId($id) : -1;

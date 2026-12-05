@@ -20,28 +20,9 @@ class ActivityFormTest extends WebshoptoolsTestCase {
    */
   private $targetContactId;
 
-  /**
-   * Request globals before the test: FormWrapper changes them
-   *
-   * @var array
-   */
-  private $globals;
-
   protected function setUp(): void {
     parent::setUp();
-    $this->globals = [$_GET, $_POST, $_REQUEST, $_SERVER['REQUEST_METHOD'] ?? NULL];
     $this->targetContactId = $this->createContact(['first_name' => 'Webshop', 'last_name' => 'Customer']);
-  }
-
-  protected function tearDown(): void {
-    [$_GET, $_POST, $_REQUEST, $method] = $this->globals;
-    if ($method === NULL) {
-      unset($_SERVER['REQUEST_METHOD']);
-    }
-    else {
-      $_SERVER['REQUEST_METHOD'] = $method;
-    }
-    parent::tearDown();
   }
 
   public function testCreateAndComplete(): void {

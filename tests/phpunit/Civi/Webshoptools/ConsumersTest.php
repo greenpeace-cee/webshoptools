@@ -2,6 +2,7 @@
 
 namespace Civi\Webshoptools;
 
+use Civi\Webshoptools\Test\LogCapture;
 use Civi\Webshoptools\Test\WebshoptoolsTestCase;
 
 /**
@@ -10,6 +11,21 @@ use Civi\Webshoptools\Test\WebshoptoolsTestCase;
  * @group headless
  */
 class ConsumersTest extends WebshoptoolsTestCase {
+
+  /**
+   * @var \Civi\Webshoptools\Test\LogCapture
+   */
+  private $logCapture;
+
+  protected function setUp(): void {
+    parent::setUp();
+    $this->logCapture = LogCapture::start();
+  }
+
+  protected function tearDown(): void {
+    $this->logCapture?->stop();
+    parent::tearDown();
+  }
 
   /**
    * contract: CRM_Contract_Form_RapidCreate_AT::postProcess() creates a
@@ -47,6 +63,7 @@ class ConsumersTest extends WebshoptoolsTestCase {
     $this->assertSame($membershipId, $order['linked_membership']);
     $this->assertFalse($order['order_exported']);
     $this->assertNull($order['order_exported_date']);
+    $this->assertSame([], $this->logCapture->getMessages('warning'));
   }
 
   /**
@@ -57,6 +74,7 @@ class ConsumersTest extends WebshoptoolsTestCase {
    */
   public function testFastactivityForm(): void {
     $since = time();
+    $contactId = $this->createContact();
     $typeId = (int) \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_type_id', 'Webshop Order');
     $id = NULL;
     foreach (['Scheduled' => 1, 'Completed' => 3] as $status => $count) {
@@ -66,6 +84,8 @@ class ConsumersTest extends WebshoptoolsTestCase {
         'source_contact_id' => $this->userContactId,
         'subject' => 'Entered subject',
         'status_id' => \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_status_id', $status),
+        // postProcess() explodes the submitted IDs
+        'target_contact_id' => [$contactId],
         'hidden_custom' => 1,
         'custom_' . $this->getFieldId('order_type') . '_' . $row => '1',
         'custom_' . $this->getFieldId('order_count') . '_' . $row => (string) $count,
@@ -87,28 +107,7 @@ class ConsumersTest extends WebshoptoolsTestCase {
     }
     $this->assertTrue($order['order_exported']);
     $this->assertDateIsRecent($order['order_exported_date'], $since);
-  }
-
-  private function createMembership(int $contactId): int {
-    $organizationId = \Civi\Api4\Contact::create(FALSE)
-      ->addValue('contact_type', 'Organization')
-      ->addValue('organization_name', 'Greenpeace')
-      ->execute()
-      ->single()['id'];
-    $typeId = \Civi\Api4\MembershipType::create(FALSE)
-      ->addValue('name', 'Förderer')
-      ->addValue('member_of_contact_id', $organizationId)
-      ->addValue('financial_type_id:name', 'Member Dues')
-      ->addValue('duration_unit', 'year')
-      ->addValue('duration_interval', 1)
-      ->addValue('period_type', 'rolling')
-      ->execute()
-      ->single()['id'];
-    return \Civi\Api4\Membership::create(FALSE)
-      ->addValue('contact_id', $contactId)
-      ->addValue('membership_type_id', $typeId)
-      ->execute()
-      ->single()['id'];
+    $this->assertSame([], $this->logCapture->getMessages('warning'));
   }
 
 }
