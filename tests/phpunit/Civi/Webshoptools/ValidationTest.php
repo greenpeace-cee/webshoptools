@@ -214,23 +214,50 @@ class ValidationTest extends WebshoptoolsTestCase {
    * form; core calls the validateForm hook with its class name.
    */
   public function testFastactivityForm(): void {
+    $errors = $this->runValidateFormHook('CRM_Fastactivity_Form_Add', \CRM_Core_Action::ADD, ['target_contact_id' => '']);
+    $this->assertSame(['target_contact_id' => 'An order needs a contact.'], $errors);
+  }
+
+  /**
+   * The core form is also used by the contact search task "Add activity"
+   * (actions other than add/update); views and deletions aren't validated
+   */
+  public function testFormActions(): void {
+    foreach ([\CRM_Core_Action::BASIC, \CRM_Core_Action::COPY] as $action) {
+      $errors = $this->runValidateFormHook('CRM_Activity_Form_Activity', $action, ['target_contact_id' => '']);
+      $this->assertSame(['target_contact_id'], array_keys($errors), "action $action");
+    }
+    foreach ([\CRM_Core_Action::VIEW, \CRM_Core_Action::DELETE] as $action) {
+      $errors = $this->runValidateFormHook('CRM_Activity_Form_Activity', $action, ['target_contact_id' => '']);
+      $this->assertSame([], $errors, "action $action");
+    }
+  }
+
+  /**
+   * Call the validateForm hook as a form for a new order does: a valid order,
+   * with $fields merged over it
+   *
+   * @return array
+   *   errors by element name
+   */
+  private function runValidateFormHook(string $formName, int $action, array $fields): array {
     $typeId = (int) \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_type_id', 'Webshop Order');
-    $fields = [
+    $fields += [
       'activity_type_id' => $typeId,
       'status_id' => \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_status_id', 'Scheduled'),
-      'target_contact_id' => '',
+      'target_contact_id' => (string) $this->customerId,
       'custom_' . $this->getFieldId('order_type') . '_-1' => '1',
       'custom_' . $this->getFieldId('order_count') . '_-1' => '1',
     ];
-    $form = new class($typeId) {
+    $form = new class($action, $typeId) {
 
       /**
        * @var array
        */
       private $vars;
 
-      public function __construct(int $typeId) {
-        $this->vars = ['_action' => \CRM_Core_Action::ADD, '_activityId' => NULL, '_activityTypeId' => $typeId];
+      public function __construct(int $action, int $typeId) {
+        $this->vars = ['_action' => $action, '_activityId' => NULL, '_activityTypeId' => $typeId];
       }
 
       public function getVar($name) {
@@ -239,8 +266,8 @@ class ValidationTest extends WebshoptoolsTestCase {
 
     };
     $files = $errors = [];
-    \CRM_Utils_Hook::validateForm('CRM_Fastactivity_Form_Add', $fields, $files, $form, $errors);
-    $this->assertSame(['target_contact_id' => 'An order needs a contact.'], $errors);
+    \CRM_Utils_Hook::validateForm($formName, $fields, $files, $form, $errors);
+    return $errors;
   }
 
   /**

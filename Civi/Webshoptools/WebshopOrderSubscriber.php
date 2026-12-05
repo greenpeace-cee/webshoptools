@@ -48,7 +48,8 @@ class WebshopOrderSubscriber {
       return;
     }
     $form = $event->form;
-    if (!($form->getVar('_action') & (\CRM_Core_Action::ADD | \CRM_Core_Action::UPDATE))) {
+    // the core form is also used by search tasks (BASIC, ADVANCED, ...) and for copies
+    if ($form->getVar('_action') & (\CRM_Core_Action::VIEW | \CRM_Core_Action::DELETE | \CRM_Core_Action::RENEW)) {
       return;
     }
     $activityId = $form->getVar('_activityId');
