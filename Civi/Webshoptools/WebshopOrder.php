@@ -184,7 +184,7 @@ class WebshopOrder {
    */
   public function fill(): void {
     $defaultCount = \CRM_Core_BAO_CustomField::getFieldByName('webshop_information.order_count')['default_value'] ?? '';
-    if ($this->isNew() && !$this->given['order_count'] && $defaultCount !== '') {
+    if ($this->isNew() && ($this->new['order_count'] ?? '') === '' && $defaultCount !== '') {
       $this->setFilled('order_count', $defaultCount);
     }
 
