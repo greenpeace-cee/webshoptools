@@ -207,6 +207,20 @@ class ValidationTest extends WebshoptoolsTestCase {
   }
 
   /**
+   * Errors on fields the form didn't post use the order's row in the element
+   * name
+   */
+  public function testFormErrorOnFieldNotPosted(): void {
+    $id = $this->createValidOrder();
+    $this->updateOrderApi4($id, ['order_count' => NULL]);
+    $form = $this->submitForm($id, 'Scheduled', ['order_type' => 1, 'shirt_type' => 'M', 'shirt_size' => 'S'], TRUE);
+    $this->assertSame(
+      ['custom_' . $this->getFieldId('order_count') . '_' . $this->getCustomRowId($id)],
+      array_keys($form->getValidationOutput())
+    );
+  }
+
+  /**
    * Forms accept valid orders, including completing one
    */
   public function testFormAcceptsValidOrder(): void {

@@ -134,11 +134,23 @@ class WebshopOrder {
   }
 
   /**
-   * Name of the form element of a field: the submitted one, or else the one of
-   * a new row
+   * Name of the form element of a field: the submitted one, or else one with
+   * the row of the other submitted webshop fields
    */
   public static function getFormElementName(array $fields, string $field): string {
-    return self::findFormKey($fields, $field) ?? 'custom_' . self::getFieldId($field) . '_-1';
+    $key = self::findFormKey($fields, $field);
+    if ($key !== NULL) {
+      return $key;
+    }
+    $row = '-1';
+    foreach (self::FIELDS as $otherField) {
+      $otherKey = self::findFormKey($fields, $otherField);
+      if ($otherKey !== NULL) {
+        $row = substr($otherKey, strrpos($otherKey, '_') + 1);
+        break;
+      }
+    }
+    return 'custom_' . self::getFieldId($field) . '_' . $row;
   }
 
   private static function create(?int $id, $typeId, $statusId, $targetIds, array $values): ?self {
