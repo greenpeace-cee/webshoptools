@@ -56,7 +56,8 @@ class ValidationTest extends WebshoptoolsTestCase {
 
   /**
    * Values to create (merged over a valid order), updates, fields with errors.
-   * "CONTRIBUTION" and "MEMBERSHIP" stand for existing records.
+   * "CONTRIBUTION", "MEMBERSHIP", "CUSTOMER" and "CONTACT" stand for existing
+   * records.
    */
   public static function ruleProvider(): array {
     $future = date('Y-m-d H:i:s', strtotime('+1 week'));
@@ -86,6 +87,7 @@ class ValidationTest extends WebshoptoolsTestCase {
       'payment received, no link' => [['payment_received' => TRUE], [], ['payment_received']],
       'payment received, linked membership' => [['payment_received' => TRUE, 'linked_membership' => 'MEMBERSHIP'], [], []],
       'no contact' => [['target_contact_id' => []], [], ['target_contact_id']],
+      'two contacts' => [['target_contact_id' => ['CUSTOMER', 'CONTACT']], [], ['target_contact_id']],
       'exported order changed (forms only)' => [['status_id' => 'Completed'], [['shirt_size' => 'XL']], []],
     ];
   }
@@ -215,7 +217,7 @@ class ValidationTest extends WebshoptoolsTestCase {
    */
   public function testFastactivityForm(): void {
     $errors = $this->runValidateFormHook('CRM_Fastactivity_Form_Add', \CRM_Core_Action::ADD, ['target_contact_id' => '']);
-    $this->assertSame(['target_contact_id' => 'An order needs a contact.'], $errors);
+    $this->assertSame(['target_contact_id' => 'An order needs exactly one contact.'], $errors);
   }
 
   /**
@@ -286,7 +288,12 @@ class ValidationTest extends WebshoptoolsTestCase {
 
   private function replacePlaceholders(array $values): array {
     foreach ($values as $key => $value) {
-      if ($value === 'MEMBERSHIP') {
+      if (is_array($value)) {
+        $values[$key] = array_map(function ($item) {
+          return $item === 'CUSTOMER' ? $this->customerId : ($item === 'CONTACT' ? $this->createContact() : $item);
+        }, $value);
+      }
+      elseif ($value === 'MEMBERSHIP') {
         $values[$key] = $this->createMembership();
       }
       elseif ($value === 'CONTRIBUTION') {
