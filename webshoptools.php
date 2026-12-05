@@ -2,8 +2,6 @@
 
 require_once 'webshoptools.civix.php';
 
-use CRM_Webshoptools_ExtensionUtil as E;
-
 /**
  * Implements hook_civicrm_config().
  *
