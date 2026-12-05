@@ -33,11 +33,12 @@ class WebshopOrderValidator {
     if ($isCompleted && !$isExported) {
       $errors['order_exported'] = E::ts('A completed order must be marked as exported.');
     }
-    if ($isExported && !$isCompleted) {
-      $wasExported = !empty($order->getStored('order_exported')) && $order->getStoredStatusId() === $completedId;
-      $errors['status_id'] = $wasExported
-        ? E::ts("An exported order can't be reopened.")
-        : E::ts('An exported order must be completed.');
+    $wasExported = !empty($order->getStored('order_exported')) && $order->getStoredStatusId() === $completedId;
+    if ($wasExported && !$isCompleted) {
+      $errors['status_id'] = E::ts("An exported order can't be reopened.");
+    }
+    elseif ($isExported && !$isCompleted) {
+      $errors['status_id'] = E::ts('An exported order must be completed.');
     }
     if (!$isExported && !empty($exportDate)) {
       $errors['order_exported_date'] = E::ts('Only an exported order can have an export date.');

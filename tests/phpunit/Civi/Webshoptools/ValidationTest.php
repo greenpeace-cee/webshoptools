@@ -74,6 +74,11 @@ class ValidationTest extends WebshoptoolsTestCase {
       ],
       'exported, not completed' => [['order_exported' => TRUE], [], ['status_id']],
       'reopened' => [['status_id' => 'Completed'], [['status_id' => 'Scheduled']], ['status_id']],
+      'reopened, not exported' => [
+        ['status_id' => 'Completed'],
+        [['status_id' => 'Scheduled', 'order_exported' => FALSE, 'order_exported_date' => NULL]],
+        ['status_id'],
+      ],
       'no order type' => [['order_type' => NULL], [], ['order_type']],
       'no count' => [['order_count' => NULL], [], ['order_count']],
       'count 0' => [['order_count' => 0], [], ['order_count']],
