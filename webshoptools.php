@@ -7,7 +7,7 @@ use CRM_Webshoptools_ExtensionUtil as E;
 /**
  * Implements hook_civicrm_config().
  *
- * @link https://docs.civicrm.org/dev/en/latest/hooks/hook_civicrm_config/ 
+ * @link https://docs.civicrm.org/dev/en/latest/hooks/hook_civicrm_config/
  */
 function webshoptools_civicrm_config(&$config) {
   _webshoptools_civix_civicrm_config($config);
