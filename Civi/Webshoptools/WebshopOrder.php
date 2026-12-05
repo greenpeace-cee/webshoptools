@@ -91,8 +91,10 @@ class WebshopOrder {
   public static function fromPreEvent(PreEvent $event): ?self {
     $values = [];
     foreach (self::FIELDS as $field) {
-      if ($event->hasValue("webshop_information.$field")) {
-        $values[$field] = $event->getValue("webshop_information.$field");
+      // only values core saves: not API3's NULL custom_N keys, which never reach 'custom'
+      $name = "webshop_information.$field";
+      if (!empty($event->params['custom'][self::getFieldId($field)]) || array_key_exists($name, $event->params)) {
+        $values[$field] = $event->getValue($name);
       }
     }
     return self::create(

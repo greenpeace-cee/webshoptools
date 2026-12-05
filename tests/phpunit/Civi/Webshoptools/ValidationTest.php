@@ -129,6 +129,20 @@ class ValidationTest extends WebshoptoolsTestCase {
     $this->assertSame(['order_type'], $this->getWarnedFields());
   }
 
+  /**
+   * API3 doesn't save NULL custom values, so they don't count as given
+   */
+  public function testApi3NullValuesIgnored(): void {
+    $id = $this->createValidOrder(['status_id' => 'Completed']);
+    civicrm_api3('Activity', 'create', [
+      'id' => $id,
+      'custom_' . $this->getFieldId('order_type') => NULL,
+      'custom_' . $this->getFieldId('order_exported_date') => NULL,
+    ]);
+    $this->assertSame(self::ORDER_TYPE_1 . ' Herren/S 1x', $this->getOrder($id)['subject']);
+    $this->assertSame([], $this->getWarnedFields());
+  }
+
   public function testEnforceApi4(): void {
     \Civi::settings()->set('webshoptools_validation', 'enforce');
     $id = $this->createValidOrder();
