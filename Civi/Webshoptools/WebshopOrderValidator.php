@@ -19,6 +19,7 @@ class WebshopOrderValidator {
    * Errors by field: custom fields by name, plus "status_id" and
    * "target_contact_id"
    *
+   * @param \Civi\Webshoptools\WebshopOrder $order
    * @param bool $isForm
    *   whether the order comes from a form; some rules only apply there
    */
@@ -35,7 +36,7 @@ class WebshopOrderValidator {
     if ($isExported && !$isCompleted) {
       $wasExported = !empty($order->getStored('order_exported')) && $order->getStoredStatusId() === $completedId;
       $errors['status_id'] = $wasExported
-        ? E::ts('An exported order can\'t be reopened.')
+        ? E::ts("An exported order can't be reopened.")
         : E::ts('An exported order must be completed.');
     }
     if (!$isExported && !empty($exportDate)) {
@@ -45,7 +46,7 @@ class WebshopOrderValidator {
       $errors['order_exported_date'] = E::ts('An exported order needs an export date.');
     }
     elseif (!empty($exportDate) && self::toTimestamp($exportDate) > time()) {
-      $errors['order_exported_date'] = E::ts('The export date can\'t be in the future.');
+      $errors['order_exported_date'] = E::ts("The export date can't be in the future.");
     }
 
     if (empty($order->get('order_type'))) {
@@ -72,10 +73,10 @@ class WebshopOrderValidator {
 
     if (!empty($order->get('free_order'))) {
       if (!empty($order->get('payment_received'))) {
-        $errors['payment_received'] = E::ts('A free order can\'t have a received payment.');
+        $errors['payment_received'] = E::ts("A free order can't have a received payment.");
       }
       if (!empty($order->get('linked_contribution'))) {
-        $errors['linked_contribution'] = E::ts('A free order can\'t have a linked contribution.');
+        $errors['linked_contribution'] = E::ts("A free order can't have a linked contribution.");
       }
     }
     if (!isset($errors['payment_received']) && !empty($order->get('payment_received'))
@@ -90,7 +91,7 @@ class WebshopOrderValidator {
     if ($isForm && !empty($order->getStored('order_exported'))) {
       foreach (self::LOCKED_FIELDS as $field) {
         if (!isset($errors[$field]) && self::isChanged($order, $field)) {
-          $errors[$field] = E::ts('An exported order can\'t be changed.');
+          $errors[$field] = E::ts("An exported order can't be changed.");
         }
       }
     }

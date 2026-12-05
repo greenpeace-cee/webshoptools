@@ -109,6 +109,10 @@ class WebshopOrder {
    *
    * @param array $fields
    *   submitted values, with custom fields as custom_<field ID>_<row ID>
+   * @param int|null $activityId
+   *   NULL when adding an activity
+   * @param int|string|null $activityTypeId
+   *   the form's activity type, used if $fields has none
    */
   public static function fromForm(array $fields, ?int $activityId, $activityTypeId): ?self {
     $values = [];

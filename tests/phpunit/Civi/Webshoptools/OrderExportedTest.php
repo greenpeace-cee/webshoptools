@@ -109,9 +109,6 @@ class OrderExportedTest extends WebshoptoolsTestCase {
   }
 
   /**
-   * Orders in the trash are handled too, e.g. when they are restored
-   */
-  /**
    * An order that was exported without a date keeps it empty on other changes
    */
   public function testExportedWithoutDateUnchanged(): void {
@@ -126,6 +123,9 @@ class OrderExportedTest extends WebshoptoolsTestCase {
     $this->assertNull($order['order_exported_date']);
   }
 
+  /**
+   * Orders in the trash are handled too, e.g. when they are restored
+   */
   public function testRestoreDeletedOrder(): void {
     $since = time();
     $id = $this->createOrderApi3(['status_id' => 'Scheduled', 'order_type' => 1, 'order_count' => 2]);

@@ -2,7 +2,6 @@
 
 namespace Civi\Webshoptools;
 
-use Civi\Api4\Activity;
 use Civi\Test\FormTrait;
 use Civi\Webshoptools\Test\LogCapture;
 use Civi\Webshoptools\Test\WebshoptoolsTestCase;
@@ -300,10 +299,16 @@ class ValidationTest extends WebshoptoolsTestCase {
   }
 
   /**
-   * Validate (and save, if $id is set and the form is valid) the activity form
+   * Validate the activity form
    *
+   * @param int|null $id
+   *   activity to update, NULL to add one
+   * @param string $status
+   *   status name
    * @param array $fields
    *   webshop fields by name
+   * @param bool $withContact
+   *   whether to submit a target contact
    */
   private function submitForm(?int $id, string $status, array $fields, bool $withContact): \Civi\Test\FormWrapper {
     $typeId = (int) \CRM_Core_PseudoConstant::getKey('CRM_Activity_BAO_Activity', 'activity_type_id', 'Webshop Order');

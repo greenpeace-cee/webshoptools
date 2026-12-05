@@ -91,8 +91,12 @@ class ActivityFormTest extends WebshoptoolsTestCase {
   }
 
   /**
-   * Submit the activity form (add if $id is NULL, otherwise update)
+   * Submit the activity form
    *
+   * @param int|null $id
+   *   activity to update, NULL to add one
+   * @param string $status
+   *   status name
    * @param array $fields
    *   webshop fields by name
    */
